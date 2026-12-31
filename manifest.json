@@ -1,0 +1,60 @@
+{
+  "name": "Merih UA & RU Providers",
+  "version": "1.0.0",
+  "author": "merihfiliz",
+  "description": "Ev ağı üzerinden doğrudan çalışan Ukraynaca ve Rusça kaynaklar",
+  "scrapers": [
+    {
+      "id": "merih_uakino",
+      "name": "🇺🇦 UAKino",
+      "description": "UAKino (uakino.me) Ukraynaca dublaj ve altyazılı film/dizi akışları.",
+      "version": "1.0.0",
+      "author": "merihfiliz",
+      "supportedTypes": ["movie", "tv", "series"],
+      "filename": "providers/uakino.js",
+      "enabled": true,
+      "formats": ["hls", "m3u8"],
+      "contentLanguage": ["uk"],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "merih_eneyida",
+      "name": "🇺🇦 Eneyida",
+      "description": "Eneyida (eneyida.tv) Ukraynaca dublaj ve altyazılı film/dizi akışları.",
+      "version": "1.0.0",
+      "author": "merihfiliz",
+      "supportedTypes": ["movie", "tv", "series"],
+      "filename": "providers/eneyida.js",
+      "enabled": true,
+      "formats": ["hls", "m3u8"],
+      "contentLanguage": ["uk"],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "merih_hdrezka",
+      "name": "🇷🇺 HDRezka",
+      "description": "HDRezka Rusça çoklu stüdyo film ve dizi akışları.",
+      "version": "1.0.0",
+      "author": "merihfiliz",
+      "supportedTypes": ["movie", "tv", "series"],
+      "filename": "providers/hdrezka.js",
+      "enabled": true,
+      "formats": ["hls", "m3u8"],
+      "contentLanguage": ["ru"],
+      "supportsExternalPlayer": true
+    },
+    {
+      "id": "merih_kinogo",
+      "name": "🇷🇺 KinoGo",
+      "description": "KinoGo Rusça doğrudan film ve dizi akışları.",
+      "version": "1.0.0",
+      "author": "merihfiliz",
+      "supportedTypes": ["movie", "tv", "series"],
+      "filename": "providers/kinogo.js",
+      "enabled": true,
+      "formats": ["hls", "m3u8"],
+      "contentLanguage": ["ru"],
+      "supportsExternalPlayer": true
+    }
+  ]
+}
