@@ -1,77 +1,85 @@
-const UAKINO_BASE = "https://" + ["uakino", "me"].join(".");
-const TMDB_KEY = "500330721680edb6d5f7f12ba7cd9023";
-const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+var UAKINO_BASE = "https://" + ["uakino", "me"].join(".");
+var TMDB_KEY = "500330721680edb6d5f7f12ba7cd9023";
+var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
-async function resolveTitle(rawId, mediaType) {
-  let id = typeof rawId === "object" && rawId?.id ? String(rawId.id) : String(rawId || "");
-  if (id.includes(":")) id = id.split(":")[0];
-  const isMovie = mediaType === "movie";
+function resolveTitle(rawId, mediaType) {
+  var id = typeof rawId === "object" && rawId && rawId.id ? String(rawId.id) : String(rawId || "");
+  if (id.indexOf(":") !== -1) id = id.split(":")[0];
+  var isMovie = mediaType === "movie";
 
-  if (id.startsWith("tt")) {
-    const cRes = await fetch(`https://${["v3-cinemeta", "strem", "io"].join(".")}/meta/${isMovie ? "movie" : "series"}/${id}.json`);
-    if (cRes.ok) {
-      const cData = await cRes.json();
-      if (cData?.meta?.name) return cData.meta.name;
-    }
-  } else {
-    const numId = id.replace(/^tmdb:/, "");
-    const tRes = await fetch(`https://${["api", "themoviedb", "org"].join(".")}/3/${isMovie ? "movie" : "tv"}/${numId}?api_key=${TMDB_KEY}`);
-    if (tRes.ok) {
-      const tData = await tRes.json();
-      return tData.original_title || tData.original_name || tData.title || tData.name || "";
-    }
+  if (id.indexOf("tt") === 0) {
+    return fetch("https://" + ["v3-cinemeta", "strem", "io"].join(".") + "/meta/" + (isMovie ? "movie" : "series") + "/" + id + ".json")
+      .then(function(r) { return r.json(); })
+      .then(function(d) { return (d && d.meta && d.meta.name) || ""; })
+      .catch(function() { return ""; });
   }
-  return "";
+  var numId = id.replace(/^tmdb:/, "");
+  return fetch("https://" + ["api", "themoviedb", "org"].join(".") + "/3/" + (isMovie ? "movie" : "tv") + "/" + numId + "?api_key=" + TMDB_KEY)
+    .then(function(r) { return r.json(); })
+    .then(function(d) { return (d && (d.original_title || d.original_name || d.title || d.name)) || ""; })
+    .catch(function() { return ""; });
 }
 
-async function getStreams(tmdbId, mediaType, season, episode) {
-  try {
-    const title = await resolveTitle(tmdbId, mediaType);
+function getStreams(tmdbId, mediaType, season, episode) {
+  return resolveTitle(tmdbId, mediaType).then(function(title) {
     if (!title) return [];
-
-    const searchRes = await fetch(`${UAKINO_BASE}/index.php?do=search`, {
+    return fetch(UAKINO_BASE + "/index.php?do=search", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": UA, "Referer": UAKINO_BASE + "/" },
-      body: `do=search&subaction=search&story=${encodeURIComponent(title)}`
-    });
-    const searchHtml = await searchRes.text();
-    const pageUrl = searchHtml.match(/<a[^>]+class=["'][^"']*movie-title[^"']*["'][^>]+href=["'](https?:\/\/[^"']+\.html)["']/i)?.[1]
-      || searchHtml.match(/href=["'](https?:\/\/[^"']+\/(?:filmy|seriesss|cartoon)\/[^"']+\.html)["']/i)?.[1];
-    if (!pageUrl) return [];
+      body: "do=search&subaction=search&story=" + encodeURIComponent(title)
+    })
+    .then(function(r) { return r.text(); })
+    .then(function(html) {
+      var m = html.match(/<a[^>]+class=["'][^"']*movie-title[^"']*["'][^>]+href=["'](https?:\/\/[^"']+\.html)["']/i)
+        || html.match(/href=["'](https?:\/\/[^"']+\/(?:filmy|seriesss|cartoon)\/[^"']+\.html)["']/i);
+      if (!m || !m[1]) return [];
+      var pageUrl = m[1];
 
-    const pageRes = await fetch(pageUrl, { headers: { "User-Agent": UA, "Referer": UAKINO_BASE + "/" } });
-    const pageHtml = await pageRes.text();
-    const streams = [];
+      return fetch(pageUrl, { headers: { "User-Agent": UA, "Referer": UAKINO_BASE + "/" } })
+        .then(function(pr) { return pr.text(); })
+        .then(function(pHtml) {
+          var reg = /<(?:iframe|li|div)[^>]+(?:src|data-link|data-src)=["']([^"']+(?:ashdi|tortuga)[^"']+)["']/gi;
+          var match;
+          var iframes = [];
+          while ((match = reg.exec(pHtml)) !== null) {
+            var u = match[1].indexOf("//") === 0 ? "https:" + match[1] : match[1];
+            if (mediaType !== "movie" && season && episode) {
+              u += (u.indexOf("?") !== -1 ? "&" : "?") + "season=" + season + "&episode=" + episode;
+            }
+            iframes.push(u);
+          }
+          if (iframes.length === 0) return [];
 
-    for (const m of pageHtml.matchAll(/<(?:iframe|li|div)[^>]+(?:src|data-link|data-src)=["']([^"']+(?:ashdi|tortuga)[^"']+)["']/gi)) {
-      let iframeUrl = m[1].startsWith("//") ? "https:" + m[1] : m[1];
-      if (mediaType !== "movie" && season && episode) {
-        iframeUrl += (iframeUrl.includes("?") ? "&" : "?") + `season=${season}&episode=${episode}`;
-      }
-      const pRes = await fetch(iframeUrl, { headers: { "User-Agent": UA, "Referer": pageUrl } });
-      const pHtml = await pRes.text();
-      const m3u8 = pHtml.match(/file\s*:\s*["'](https?:\/\/[^"']+\.m3u8[^"']*)["']/i)?.[1];
-      if (m3u8) {
-        const hdrs = { "Referer": new URL(iframeUrl).origin + "/", "User-Agent": UA };
-        streams.push({
-          name: "🇺🇦 UAKino",
-          title: `${title} • Українська (1080p)`,
-          url: m3u8,
-          quality: "1080p",
-          type: "hls",
-          format: "hls",
-          isHls: true,
-          headers: hdrs,
-          behaviorHints: { notWebReady: true, proxyHeaders: { request: hdrs } }
+          return Promise.all(iframes.slice(0, 2).map(function(iframeUrl) {
+            return fetch(iframeUrl, { headers: { "User-Agent": UA, "Referer": pageUrl } })
+              .then(function(er) { return er.text(); })
+              .then(function(eHtml) {
+                var m3 = eHtml.match(/file\s*:\s*["'](https?:\/\/[^"']+\.m3u8[^"']*)["']/i);
+                if (!m3 || !m3[1]) return null;
+                var hdrs = { "Referer": iframeUrl.split("/").slice(0, 3).join("/") + "/", "User-Agent": UA };
+                return {
+                  name: "🇺🇦 UAKino",
+                  title: title + " • Українська (1080p)",
+                  url: m3[1],
+                  quality: "1080p",
+                  type: "hls",
+                  format: "hls",
+                  isHls: true,
+                  headers: hdrs,
+                  behaviorHints: { notWebReady: true, proxyHeaders: { request: hdrs } }
+                };
+              })
+              .catch(function() { return null; });
+          })).then(function(res) {
+            return res.filter(Boolean);
+          });
         });
-      }
-    }
-    return streams;
-  } catch {
+    });
+  }).catch(function() {
     return [];
-  }
+  });
 }
 
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { getStreams };
+  module.exports = { getStreams: getStreams };
 }
